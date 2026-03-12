@@ -1,0 +1,44 @@
+name: Build and Publish
+
+on:
+  repository_dispatch:
+    types: [build-release]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout private repo
+        uses: actions/checkout@v4
+        with:
+          repository: rtcimi/e-anonimizator
+          ref: ${{ github.event.client_payload.tag }}
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install Python dependencies and build executable
+        run: |
+          cd python
+          pip install pyinstaller==6.3.0
+          pip install -r requirements.txt
+          python build_executable.py
+        shell: cmd
+
+      - name: Build and Publish Electron app
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        shell: bash
+        run: npm run package -- --publish=always
